@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AEI · AliExpress Importer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <span class="logo">⚡ AEI</span>
+        <span class="logo-sub">· AliExpress Importer</span>
+      </div>
+      <div class="header-center">
+        <span class="mode-badge" id="modeBadge">
+          <span class="mode-dot"></span>
+          <span class="mode-label">Playwright</span>
+        </span>
+      </div>
+      <div class="header-right">
+        <button class="btn-ghost" id="exportBtn" title="Exportar dados">📥 Export</button>
+        <button class="btn-ghost" id="settingsBtn" title="Configurações">⚙️</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="import-panel">
+        <div class="input-group">
+          <textarea
+            id="productInput"
+            class="input-terminal"
+            rows="2"
+            placeholder="Cole o link ou ID do produto..."
+            spellcheck="false"
+          ></textarea>
+          <button class="btn-primary" id="importBtn">
+            <span class="btn-icon">🔍</span>
+            Importar Produto
+          </button>
+        </div>
+        <div class="input-hints">
+          <span>ex: https://aliexpress.com/item/1005001234567890.html</span>
+          <span class="hint-sep">·</span>
+          <span>ou: 1005001234567890</span>
+        </div>
+      </section>
+
+      <section class="status-bar" id="statusBar" style="display:none">
+        <div class="status-content">
+          <div class="status-spinner" id="statusSpinner"></div>
+          <span class="status-text" id="statusText">A processar...</span>
+        </div>
+      </section>
+
+      <section class="result-area" id="resultArea">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">⚡</div>
+          <h2>Pronto para importar</h2>
+          <p>Cole um link ou ID de produto do AliExpress e clique em <strong>Importar Produto</strong>.</p>
+        </div>
+        <div id="productCards" class="product-cards"></div>
+      </section>
+
+      <section class="history-section" id="historySection">
+        <div class="section-header">
+          <h3>📦 Histórico</h3>
+          <div class="section-stats" id="statsBar">
+            <span id="statTotal">0 produtos</span>
+            <span class="stat-sep">·</span>
+            <span id="statStores">0 lojas</span>
+            <span class="stat-sep">·</span>
+            <span id="statRating">★ 0.0</span>
+          </div>
+        </div>
+        <div class="history-grid" id="historyGrid">
+          <div class="history-empty">Nenhum produto importado ainda.</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Configurações</h2>
+        <button class="btn-close" id="closeSettings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Modo de Importação</label>
+          <div class="radio-group">
+            <label class="radio-item">
+              <input type="radio" name="mode" value="playwright" checked>
+              <span class="radio-marker"></span>
+              <div class="radio-content">
+                <strong>Playwright</strong>
+                <small>Scraping da página web — sem credenciais necessárias</small>
+              </div>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="mode" value="api">
+              <span class="radio-marker"></span>
+              <div class="radio-content">
+                <strong>API Oficial</strong>
+                <small>AliExpress Affiliate API — requer App Key + Secret</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group" id="apiCredentialsGroup">
+          <label class="form-label">Credenciais da API</label>
+          <input type="text" class="input" id="apiAppKey" placeholder="App Key">
+          <input type="password" class="input" id="apiAppSecret" placeholder="App Secret">
+          <input type="text" class="input" id="apiToken" placeholder="Access Token (opcional)">
+          <button class="btn-secondary" id="testApiBtn">Testar Conexão</button>
+          <div id="apiTestResult" class="test-result"></div>
+        </div>
+
+        <div class="form-group" id="proxyGroup">
+          <label class="form-label">Proxy (opcional)</label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="proxyEnabled">
+            <span class="checkbox-marker"></span>
+            Ativar proxy
+          </label>
+          <input type="text" class="input" id="proxyUrl" placeholder="http://user:pass@host:port" disabled>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="saveConfig">Salvar Configurações</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
