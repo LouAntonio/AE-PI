@@ -445,6 +445,12 @@ function applyConfigToUI(cfg) {
 		$('#proxyUrl').disabled = !cfg.proxy.enabled;
 	}
 
+	const k = cfg.kusumba || {};
+	$('#kusumbaStoreId').value = k.storeId || '';
+	$('#usdToAoaRate').value = k.usdToAoaRate || 850;
+	$('#marginPercent').value = k.marginPercent || 30;
+	$('#defaultStock').value = k.defaultStock || 10;
+
 	updateModeBadge(mode);
 	toggleModeFields(mode);
 }
@@ -481,6 +487,12 @@ async function saveConfig() {
 		proxy: {
 			enabled: $('#proxyEnabled').checked,
 			url: $('#proxyUrl').value.trim(),
+		},
+		kusumba: {
+			storeId: $('#kusumbaStoreId').value.trim(),
+			usdToAoaRate: parseFloat($('#usdToAoaRate').value) || 850,
+			marginPercent: parseFloat($('#marginPercent').value) || 30,
+			defaultStock: parseInt($('#defaultStock').value, 10) || 10,
 		},
 	};
 
@@ -537,6 +549,25 @@ async function exportData() {
 	}
 }
 
+async function exportKusumba() {
+	try {
+		const res = await fetch(`${API_BASE}/export/kusumba`);
+		const json = await res.json();
+		if (!json.success) throw new Error(json.error || 'Erro ao exportar');
+
+		const blob = new Blob([JSON.stringify(json.data, null, 2)], { type: 'application/json' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `kusumba-export-${new Date().toISOString().slice(0, 10)}.json`;
+		a.click();
+		URL.revokeObjectURL(url);
+		toast(`📥 ${json.data.count} produtos exportados para Kusumba`, 'success');
+	} catch (err) {
+		toast(`❌ ${err.message}`, 'error');
+	}
+}
+
 /* ====== MODAL ====== */
 
 function openModal(id) {
@@ -584,6 +615,7 @@ function initEvents() {
 	$('#saveConfig').addEventListener('click', saveConfig);
 	$('#testApiBtn').addEventListener('click', testApiConnection);
 	$('#exportBtn').addEventListener('click', exportData);
+	$('#exportKusumbaBtn').addEventListener('click', exportKusumba);
 
 	$('#modeBadge').addEventListener('click', () => {
 		loadConfig().then(() => openModal('settingsModal'));

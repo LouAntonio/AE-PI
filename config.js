@@ -15,6 +15,13 @@ const DEFAULTS = {
 		url: '',
 	},
 	trackingId: '',
+	kusumba: {
+		storeId: '',
+		usdToAoaRate: 850,
+		marginPercent: 30,
+		defaultStock: 10,
+		categoryMap: {},
+	},
 };
 
 function load() {

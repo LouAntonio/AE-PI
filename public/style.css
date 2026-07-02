@@ -706,6 +706,16 @@ body {
 	font-weight: 600;
 }
 
+.input-row {
+	display: flex;
+	gap: 8px;
+}
+
+.input-row .input {
+	flex: 1;
+	min-width: 0;
+}
+
 .input {
 	background: var(--bg-primary);
 	border: 1px solid var(--border);
