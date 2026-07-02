@@ -5,7 +5,7 @@ const config = require('./config');
 const db = require('./db');
 const scraper = require('./scraper');
 const apiScraper = require('./scrapers/apiScraper');
-const { transformToKusumba } = require('./transformKusumba');
+const { transformToKusumba, transformWithPreview } = require('./transformKusumba');
 
 const app = express();
 const PORT = process.env.PORT || 3113;
@@ -113,48 +113,39 @@ app.get('/api/export/kusumba', (req, res) => {
 		const products = db.getAllProducts();
 		const cfg = config.load();
 		const kConfig = cfg.kusumba || {};
-		const format = req.query.format || 'json';
 
 		const transformed = products
 			.filter((p) => p.title)
-			.map((p) => transformToKusumba(p, kConfig));
+			.map((p) => transformWithPreview(p, kConfig));
 
-		if (format === 'csv') {
-			const headers = [
-				'name',
-				'price',
-				'promotionalPrice',
-				'stock',
-				'image',
-				'categoryIds',
-				'description',
-			];
-			const csvRows = [headers.join(',')];
-			for (const p of transformed) {
-				csvRows.push(
-					headers
-						.map((h) => {
-							const val = p[h];
-							const str =
-								val === null || val === undefined
-									? ''
-									: Array.isArray(val)
-										? val.join(';')
-										: typeof val === 'object'
-											? JSON.stringify(val)
-											: String(val);
-							return `"${str.replace(/"/g, '""')}"`;
-						})
-						.join(',')
-				);
-			}
-			res.setHeader('Content-Type', 'text/csv');
-			res.setHeader(
-				'Content-Disposition',
-				'attachment; filename=kusumba-export.csv'
-			);
-			return res.send(csvRows.join('\n'));
-		}
+		res.json({
+			success: true,
+			data: {
+				products: transformed,
+				count: transformed.length,
+				config: {
+					storeId: kConfig.storeId || '',
+					usdToAoaRate: kConfig.usdToAoaRate || 850,
+					marginPercent: kConfig.marginPercent || 30,
+					defaultStock: kConfig.defaultStock || 10,
+				},
+			},
+		});
+	} catch (err) {
+		res.status(500).json({ success: false, error: err.message });
+	}
+});
+
+app.post('/api/export/kusumba', (req, res) => {
+	try {
+		const products = db.getAllProducts();
+		const cfg = config.load();
+		const kConfig = { ...cfg.kusumba, ...(req.body.config || {}) };
+		const overrides = req.body.overrides || {};
+
+		const transformed = products
+			.filter((p) => p.title)
+			.map((p) => transformToKusumba(p, kConfig, overrides));
 
 		res.json({
 			success: true,

@@ -43,6 +43,7 @@ function parseSpecs(specsRaw) {
 }
 
 function roundToNearest100(val) {
+	if (!val || isNaN(val)) return 0;
 	return Math.round(val / 100) * 100;
 }
 
@@ -57,7 +58,7 @@ function resolveCategoryId(categoryName, categoryMap) {
 	return [categoryMap?.default || DEFAULT_ID];
 }
 
-function transformToKusumba(product, config = {}) {
+function transformToKusumba(product, config = {}, overrides = {}) {
 	const {
 		usdToAoaRate = 850,
 		marginPercent = 30,
@@ -114,7 +115,54 @@ function transformToKusumba(product, config = {}) {
 		result.storeId = storeId;
 	}
 
+	const pid = product.product_id || '';
+	if (pid && overrides[pid]) {
+		const o = overrides[pid];
+		if (o.price !== undefined) result.price = roundToNearest100(parseFloat(o.price));
+		if (o.promotionalPrice !== undefined) result.promotionalPrice = o.promotionalPrice !== null && o.promotionalPrice !== '' ? roundToNearest100(parseFloat(o.promotionalPrice)) : null;
+		if (o.stock !== undefined) result.stock = parseInt(o.stock, 10) || 0;
+		if (o.name !== undefined && o.name.trim()) result.name = o.name.trim();
+	}
+
 	return result;
 }
 
-module.exports = { transformToKusumba, DEFAULT_CATEGORY_MAP };
+function transformWithPreview(product, config = {}) {
+	const {
+		usdToAoaRate = 850,
+		marginPercent = 30,
+		defaultStock = 10,
+		categoryMap = {},
+	} = config;
+
+	const images = parseImages(product.image_urls);
+	const specs = parseSpecs(product.specifications);
+	const originalPrice = parseFloat(product.original_price) || 0;
+	const discountPrice = parseFloat(product.discount_price) || 0;
+
+	const calculatedPrice = roundToNearest100(
+		originalPrice * usdToAoaRate * (1 + marginPercent / 100)
+	);
+	const calculatedPromo = discountPrice > 0 && discountPrice < originalPrice
+		? roundToNearest100(discountPrice * usdToAoaRate * (1 + marginPercent / 100))
+		: null;
+
+	const result = transformToKusumba(product, config);
+
+	const categoryIds = resolveCategoryId(product.category_name, categoryMap);
+
+	result._preview = {
+		product_id: product.product_id || '',
+		original_price_usd: originalPrice,
+		discount_price_usd: discountPrice || null,
+		calculated_price: calculatedPrice,
+		calculated_promotional_price: calculatedPromo,
+		source_title: product.title || '',
+		image_urls: images,
+		category_name: product.category_name || '',
+	};
+
+	return result;
+}
+
+module.exports = { transformToKusumba, transformWithPreview, DEFAULT_CATEGORY_MAP };

@@ -205,6 +205,54 @@
 			</div>
 		</div>
 
+		<!-- ===== KUSUMBA MODE (full-screen overlay) ===== -->
+		<div class="kusumba-overlay" id="kusumbaMode">
+			<div class="kusumba-panel">
+				<div class="kusumba-header">
+					<div class="kusumba-header-left">
+						<span class="kusumba-logo">🏪 Modo Kusumba</span>
+						<span class="kusumba-subtitle" id="kusumbaSubtitle">A preparar...</span>
+					</div>
+					<button class="btn-close" id="kusumbaClose">&times;</button>
+				</div>
+
+				<div class="kusumba-config" id="kusumbaConfig">
+					<div class="kusumba-config-row">
+						<div class="kusumba-config-field">
+							<label>USD → AOA</label>
+							<input type="number" class="input" id="kRate" step="0.01" min="1" />
+						</div>
+						<div class="kusumba-config-field">
+							<label>Margem %</label>
+							<input type="number" class="input" id="kMargin" step="1" min="0" max="200" />
+						</div>
+						<div class="kusumba-config-field">
+							<label>Stock padrão</label>
+							<input type="number" class="input" id="kStock" step="1" min="0" />
+						</div>
+						<div class="kusumba-config-actions">
+							<button class="btn-secondary" id="kRecalc">🔄 Recalcular</button>
+						</div>
+					</div>
+					<div class="kusumba-config-store">
+						<label>Store ID (incluído no export)</label>
+						<input type="text" class="input" id="kStoreId" placeholder="UUID da loja" />
+					</div>
+				</div>
+
+				<div class="kusumba-body" id="kusumbaBody">
+					<div class="kusumba-loading">A carregar produtos...</div>
+				</div>
+
+				<div class="kusumba-footer">
+					<span class="kusumba-footer-count" id="kusumbaCount">0 produtos</span>
+					<button class="btn-primary" id="kusumbaExportBtn">
+						📥 Exportar para Kusumba
+					</button>
+				</div>
+			</div>
+		</div>
+
 		<script src="app.js"></script>
 	</body>
 </html>

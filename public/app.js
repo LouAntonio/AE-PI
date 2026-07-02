@@ -4,6 +4,8 @@ const state = {
 	config: null,
 	products: [],
 	importing: false,
+	kusumbaProducts: [],
+	kusumbaOverrides: {},
 };
 
 async function api(method, path, body) {
@@ -549,10 +551,251 @@ async function exportData() {
 	}
 }
 
-async function exportKusumba() {
+/* ====== KUSUMBA MODE ====== */
+
+function roundKPrice(val) {
+	return Math.round(val / 100) * 100;
+}
+
+function calcPrice(usd, rate, margin) {
+	return roundKPrice(usd * rate * (1 + margin / 100));
+}
+
+async function openKusumbaMode() {
+	$('#kusumbaMode').classList.add('open');
+	$('#kusumbaBody').innerHTML = '<div class="kusumba-loading">A carregar produtos...</div>';
+
+	const k = state.config?.kusumba || {};
+	$('#kRate').value = k.usdToAoaRate || 850;
+	$('#kMargin').value = k.marginPercent || 30;
+	$('#kStock').value = k.defaultStock || 10;
+	$('#kStoreId').value = k.storeId || '';
+
+	state.kusumbaOverrides = {};
+
 	try {
 		const res = await fetch(`${API_BASE}/export/kusumba`);
 		const json = await res.json();
+		if (!json.success) throw new Error(json.error);
+
+		state.kusumbaProducts = json.data.products;
+		renderKusumbaProducts();
+	} catch (err) {
+		$('#kusumbaBody').innerHTML = `<div class="kusumba-error">❌ ${escapeHTML(err.message)}</div>`;
+		toast('❌ Erro ao carregar produtos', 'error');
+	}
+}
+
+function closeKusumbaMode() {
+	$('#kusumbaMode').classList.remove('open');
+}
+
+function renderKusumbaProducts() {
+	const products = state.kusumbaProducts;
+	const body = $('#kusumbaBody');
+
+	if (!products || products.length === 0) {
+		body.innerHTML = '<div class="kusumba-empty">Nenhum produto importado. Importe produtos primeiro.</div>';
+		$('#kusumbaCount').textContent = '0 produtos';
+		return;
+	}
+
+	$('#kusumbaSubtitle').textContent = `${products.length} produto(s) — clique nos campos para editar`;
+
+	let html = '<div class="kusumba-table-header">' +
+		'<span class="kcol-img"></span>' +
+		'<span class="kcol-name">Nome</span>' +
+		'<span class="kcol-usd">USD</span>' +
+		'<span class="kcol-calc">Calculado</span>' +
+		'<span class="kcol-price">Preço Final (Kz)</span>' +
+		'<span class="kcol-promo">Promocional (Kz)</span>' +
+		'<span class="kcol-stock">Stock</span>' +
+		'<span class="kcol-cat">Categoria</span>' +
+		'<span class="kcol-actions"></span>' +
+		'</div>';
+
+	html += '<div class="kusumba-table-body">';
+
+	for (const p of products) {
+		const preview = p._preview || {};
+		const pid = preview.product_id || '';
+		const imgSrc = preview.image_urls?.[0] || '';
+		const catName = preview.category_name || p.categoryIds?.[0]?.slice(0, 8) || '—';
+
+		html += `<div class="kusumba-row" data-pid="${escapeHTML(pid)}">
+			<span class="kcol-img">${imgSrc ? `<img src="${escapeHTML(imgSrc)}" alt="" />` : '<div class="kimg-placeholder"></div>'}</span>
+			<span class="kcol-name">
+				<input type="text" class="kinput-name" value="${escapeHTML(p.name)}" data-field="name" />
+			</span>
+			<span class="kcol-usd"><span class="kprice-usd">${preview.original_price_usd?.toFixed(2) || '0.00'}</span></span>
+			<span class="kcol-calc"><span class="kprice-calc">${(preview.calculated_price || 0).toLocaleString()}</span></span>
+			<span class="kcol-price"><input type="number" class="kinput-price" value="${p.price}" data-field="price" step="100" min="0" /></span>
+			<span class="kcol-promo"><input type="number" class="kinput-promo" value="${p.promotionalPrice !== null && p.promotionalPrice !== undefined ? p.promotionalPrice : ''}" data-field="promotionalPrice" step="100" min="0" placeholder="—" /></span>
+			<span class="kcol-stock"><input type="number" class="kinput-stock" value="${p.stock}" data-field="stock" step="1" min="0" /></span>
+			<span class="kcol-cat"><span class="kcat-name">${escapeHTML(catName)}</span></span>
+			<span class="kcol-actions"><button class="kbtn-reset" title="Restaurar valor calculado">↺</button></span>
+		</div>`;
+	}
+
+	html += '</div>';
+	body.innerHTML = html;
+
+	$('#kusumbaCount').textContent = `${products.length} produto(s)`;
+
+	// Bind input events
+	body.querySelectorAll('.kusumba-row').forEach((row) => {
+		const pid = row.dataset.pid;
+		const inputs = row.querySelectorAll('input');
+		for (const inp of inputs) {
+			inp.addEventListener('change', () => trackOverride(pid, row));
+			inp.addEventListener('input', () => trackOverride(pid, row));
+		}
+		const resetBtn = row.querySelector('.kbtn-reset');
+		if (resetBtn) {
+			resetBtn.addEventListener('click', () => resetRowToCalculated(pid, row));
+		}
+	});
+}
+
+function getOverrideForRow(pid, row) {
+	const o = {};
+	const nameInput = row.querySelector('.kinput-name');
+	const priceInput = row.querySelector('.kinput-price');
+	const promoInput = row.querySelector('.kinput-promo');
+	const stockInput = row.querySelector('.kinput-stock');
+
+	const newName = nameInput?.value?.trim();
+	if (newName) o.name = newName;
+
+	const newPrice = parseFloat(priceInput?.value);
+	if (!isNaN(newPrice) && newPrice >= 0) o.price = newPrice;
+
+	const newPromo = promoInput?.value;
+	if (newPromo !== undefined && newPromo !== null && newPromo !== '') {
+		const np = parseFloat(newPromo);
+		if (!isNaN(np) && np >= 0) o.promotionalPrice = np;
+		else o.promotionalPrice = null;
+	} else {
+		o.promotionalPrice = null;
+	}
+
+	const newStock = parseInt(stockInput?.value, 10);
+	if (!isNaN(newStock) && newStock >= 0) o.stock = newStock;
+
+	return o;
+}
+
+function trackOverride(pid, row) {
+	if (!pid) return;
+	const o = getOverrideForRow(pid, row);
+
+	const original = state.kusumbaProducts.find((p) => p._preview?.product_id === pid);
+	if (!original) return;
+
+	const defaults = {
+		name: original.name,
+		price: original.price,
+		promotionalPrice: original.promotionalPrice,
+		stock: original.stock,
+	};
+
+	const hasChanges = Object.keys(o).some((k) => String(o[k]) !== String(defaults[k]));
+	if (hasChanges) {
+		state.kusumbaOverrides[pid] = { ...state.kusumbaOverrides[pid], ...o };
+	} else {
+		delete state.kusumbaOverrides[pid];
+	}
+
+	row.classList.toggle('modified', hasChanges);
+}
+
+function resetRowToCalculated(pid, row) {
+	if (!pid) return;
+	const original = state.kusumbaProducts.find((p) => p._preview?.product_id === pid);
+	if (!original) return;
+	const preview = original._preview || {};
+
+	row.querySelector('.kinput-price').value = preview.calculated_price || 0;
+	row.querySelector('.kinput-promo').value = preview.calculated_promotional_price !== null && preview.calculated_promotional_price !== undefined ? preview.calculated_promotional_price : '';
+	row.querySelector('.kinput-stock').value = parseInt($('#kStock').value) || 10;
+
+	delete state.kusumbaOverrides[pid];
+	row.classList.remove('modified');
+}
+
+function recalculateAll() {
+	const rate = parseFloat($('#kRate').value) || 850;
+	const margin = parseFloat($('#kMargin').value) || 30;
+	const stock = parseInt($('#kStock').value) || 10;
+	const storeId = $('#kStoreId').value.trim();
+
+	$('#kusumbaSubtitle').textContent = `Taxa: 1 USD = ${rate} AOA | Margem: ${margin}% | Stock: ${stock}`;
+
+	const body = $('#kusumbaBody');
+	const rows = body.querySelectorAll('.kusumba-row');
+
+	for (const row of rows) {
+		const pid = row.dataset.pid;
+		const original = state.kusumbaProducts.find((p) => p._preview?.product_id === pid);
+		if (!original) continue;
+		const preview = original._preview || {};
+		const usd = preview.original_price_usd || 0;
+
+		const newCalc = calcPrice(usd, rate, margin);
+		const newPromo = preview.discount_price_usd
+			? calcPrice(preview.discount_price_usd, rate, margin)
+			: null;
+
+		row.querySelector('.kprice-calc').textContent = newCalc.toLocaleString();
+		row.querySelector('.kcol-stock input').value = stock;
+
+		// Only update price input if it hasn't been manually overridden
+		if (!state.kusumbaOverrides[pid] || state.kusumbaOverrides[pid].price === undefined) {
+			row.querySelector('.kinput-price').value = newCalc;
+		}
+		if (!state.kusumbaOverrides[pid] || state.kusumbaOverrides[pid].promotionalPrice === undefined) {
+			row.querySelector('.kinput-promo').value = newPromo !== null ? newPromo : '';
+		}
+	}
+
+	// Re-sync overrides after recalc
+	for (const row of rows) {
+		const pid = row.dataset.pid;
+		if (pid && state.kusumbaOverrides[pid]) {
+			const o = state.kusumbaOverrides[pid];
+			if (o.price !== undefined) row.querySelector('.kinput-price').value = o.price;
+			if (o.promotionalPrice !== undefined) row.querySelector('.kinput-promo').value = o.promotionalPrice !== null ? o.promotionalPrice : '';
+		}
+	}
+}
+
+async function exportKusumbaFinal() {
+	const rate = parseFloat($('#kRate').value) || 850;
+	const margin = parseFloat($('#kMargin').value) || 30;
+	const stock = parseInt($('#kStock').value) || 10;
+	const storeId = $('#kStoreId').value.trim();
+
+	// Collect overrides from all visible rows
+	const body = $('#kusumbaBody');
+	const rows = body.querySelectorAll('.kusumba-row');
+	for (const row of rows) {
+		const pid = row.dataset.pid;
+		if (pid) trackOverride(pid, row);
+	}
+
+	const config = {
+		usdToAoaRate: rate,
+		marginPercent: margin,
+		defaultStock: stock,
+	};
+	if (storeId) config.storeId = storeId;
+
+	try {
+		const json = await api('POST', '/export/kusumba', {
+			config,
+			overrides: state.kusumbaOverrides,
+		});
+
 		if (!json.success) throw new Error(json.error || 'Erro ao exportar');
 
 		const blob = new Blob([JSON.stringify(json.data, null, 2)], { type: 'application/json' });
@@ -562,7 +805,7 @@ async function exportKusumba() {
 		a.download = `kusumba-export-${new Date().toISOString().slice(0, 10)}.json`;
 		a.click();
 		URL.revokeObjectURL(url);
-		toast(`📥 ${json.data.count} produtos exportados para Kusumba`, 'success');
+		toast(`📥 ${json.data.count} produto(s) exportados para Kusumba`, 'success');
 	} catch (err) {
 		toast(`❌ ${err.message}`, 'error');
 	}
@@ -594,6 +837,8 @@ function setupKeyboard() {
 		if (e.key === 'Escape') {
 			const openModal = document.querySelector('.modal-overlay.open');
 			if (openModal) openModal.classList.remove('open');
+			const kMode = $('#kusumbaMode');
+			if (kMode.classList.contains('open')) kMode.classList.remove('open');
 		}
 		if (e.key === 'Enter' && e.ctrlKey) {
 			importProduct();
@@ -615,7 +860,9 @@ function initEvents() {
 	$('#saveConfig').addEventListener('click', saveConfig);
 	$('#testApiBtn').addEventListener('click', testApiConnection);
 	$('#exportBtn').addEventListener('click', exportData);
-	$('#exportKusumbaBtn').addEventListener('click', exportKusumba);
+	$('#exportKusumbaBtn').addEventListener('click', () => {
+		loadConfig().then(() => openKusumbaMode());
+	});
 
 	$('#modeBadge').addEventListener('click', () => {
 		loadConfig().then(() => openModal('settingsModal'));
@@ -630,6 +877,14 @@ function initEvents() {
 			toggleModeFields(r.value);
 		});
 	});
+
+	// Kusumba mode events
+	$('#kusumbaClose').addEventListener('click', closeKusumbaMode);
+	$('#kusumbaMode').addEventListener('click', (e) => {
+		if (e.target === e.currentTarget) closeKusumbaMode();
+	});
+	$('#kRecalc').addEventListener('click', recalculateAll);
+	$('#kusumbaExportBtn').addEventListener('click', exportKusumbaFinal);
 }
 
 /* ====== INIT ====== */
