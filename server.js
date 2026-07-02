@@ -13,86 +13,100 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-db.init().then(() => {
-  app.listen(PORT, () => {
-    console.log(`⚡ AEI server running at http://localhost:${PORT}`);
-  });
-}).catch(err => {
-  console.error('Failed to initialize database:', err);
-  process.exit(1);
-});
+db.init()
+	.then(() => {
+		app.listen(PORT, () => {
+			console.log(`⚡ AEI server running at http://localhost:${PORT}`);
+		});
+	})
+	.catch((err) => {
+		console.error('Failed to initialize database:', err);
+		process.exit(1);
+	});
 
 app.post('/api/import', async (req, res) => {
-  try {
-    const { input } = req.body;
-    if (!input) {
-      return res.status(400).json({ error: 'Input is required' });
-    }
+	try {
+		const { input } = req.body;
+		if (!input) {
+			return res.status(400).json({ error: 'Input is required' });
+		}
 
-    const result = await scraper.importProduct(input);
-    res.json(result);
-  } catch (err) {
-    res.status(422).json({ error: err.message });
-  }
+		const result = await scraper.importProduct(input);
+		res.json(result);
+	} catch (err) {
+		res.status(422).json({ error: err.message });
+	}
 });
 
 app.get('/api/products', (req, res) => {
-  const products = db.getAllProducts();
-  const stats = db.getStats();
-  res.json({ products, stats });
+	const products = db.getAllProducts();
+	const stats = db.getStats();
+	res.json({ products, stats });
 });
 
 app.get('/api/products/:id', (req, res) => {
-  const product = db.getProductById(req.params.id);
-  if (!product) {
-    return res.status(404).json({ error: 'Product not found' });
-  }
-  res.json(product);
+	const product = db.getProductById(req.params.id);
+	if (!product) {
+		return res.status(404).json({ error: 'Product not found' });
+	}
+	res.json(product);
 });
 
 app.delete('/api/products/:id', (req, res) => {
-  const result = db.deleteProduct(req.params.id);
-  res.json({ deleted: result.changes > 0 });
+	const result = db.deleteProduct(req.params.id);
+	res.json({ deleted: result.changes > 0 });
 });
 
 app.get('/api/config', (req, res) => {
-  const cfg = config.load();
-  res.json(config.sanitize(cfg));
+	const cfg = config.load();
+	res.json(config.sanitize(cfg));
 });
 
 app.put('/api/config', (req, res) => {
-  const cfg = config.save(req.body);
-  res.json(config.sanitize(cfg));
+	const cfg = config.save(req.body);
+	res.json(config.sanitize(cfg));
 });
 
 app.post('/api/config/test', async (req, res) => {
-  const result = await apiScraper.testConnection(req.body);
-  res.json(result);
+	const result = await apiScraper.testConnection(req.body);
+	res.json(result);
 });
 
 app.get('/api/export', (req, res) => {
-  const products = db.getAllProducts();
-  const format = req.query.format || 'json';
+	const products = db.getAllProducts();
+	const format = req.query.format || 'json';
 
-  if (format === 'csv') {
-    const headers = ['product_id', 'title', 'discount_price', 'original_price', 'currency', 'rating', 'sold_count', 'store_name', 'imported_at'];
-    const csvRows = [headers.join(',')];
-    for (const p of products) {
-      csvRows.push(headers.map(h => {
-        const val = p[h] || '';
-        return `"${String(val).replace(/"/g, '""')}"`;
-      }).join(','));
-    }
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename=aei-export.csv');
-    return res.send(csvRows.join('\n'));
-  }
+	if (format === 'csv') {
+		const headers = [
+			'product_id',
+			'title',
+			'discount_price',
+			'original_price',
+			'currency',
+			'rating',
+			'sold_count',
+			'store_name',
+			'imported_at',
+		];
+		const csvRows = [headers.join(',')];
+		for (const p of products) {
+			csvRows.push(
+				headers
+					.map((h) => {
+						const val = p[h] || '';
+						return `"${String(val).replace(/"/g, '""')}"`;
+					})
+					.join(',')
+			);
+		}
+		res.setHeader('Content-Type', 'text/csv');
+		res.setHeader('Content-Disposition', 'attachment; filename=aei-export.csv');
+		return res.send(csvRows.join('\n'));
+	}
 
-  res.json(products);
+	res.json(products);
 });
 
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+	res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
-
-
