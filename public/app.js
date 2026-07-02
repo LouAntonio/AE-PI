@@ -581,7 +581,8 @@ async function openKusumbaMode() {
 		state.kusumbaProducts = json.data.products;
 		renderKusumbaProducts();
 	} catch (err) {
-		$('#kusumbaBody').innerHTML = `<div class="kusumba-error">❌ ${escapeHTML(err.message)}</div>`;
+		$('#kusumbaBody').innerHTML =
+			`<div class="kusumba-error">❌ ${escapeHTML(err.message)}</div>`;
 		toast('❌ Erro ao carregar produtos', 'error');
 	}
 }
@@ -595,14 +596,17 @@ function renderKusumbaProducts() {
 	const body = $('#kusumbaBody');
 
 	if (!products || products.length === 0) {
-		body.innerHTML = '<div class="kusumba-empty">Nenhum produto importado. Importe produtos primeiro.</div>';
+		body.innerHTML =
+			'<div class="kusumba-empty">Nenhum produto importado. Importe produtos primeiro.</div>';
 		$('#kusumbaCount').textContent = '0 produtos';
 		return;
 	}
 
-	$('#kusumbaSubtitle').textContent = `${products.length} produto(s) — clique nos campos para editar`;
+	$('#kusumbaSubtitle').textContent =
+		`${products.length} produto(s) — clique nos campos para editar`;
 
-	let html = '<div class="kusumba-table-header">' +
+	let html =
+		'<div class="kusumba-table-header">' +
 		'<span class="kcol-img"></span>' +
 		'<span class="kcol-name">Nome</span>' +
 		'<span class="kcol-usd">USD</span>' +
@@ -716,7 +720,11 @@ function resetRowToCalculated(pid, row) {
 	const preview = original._preview || {};
 
 	row.querySelector('.kinput-price').value = preview.calculated_price || 0;
-	row.querySelector('.kinput-promo').value = preview.calculated_promotional_price !== null && preview.calculated_promotional_price !== undefined ? preview.calculated_promotional_price : '';
+	row.querySelector('.kinput-promo').value =
+		preview.calculated_promotional_price !== null &&
+		preview.calculated_promotional_price !== undefined
+			? preview.calculated_promotional_price
+			: '';
 	row.querySelector('.kinput-stock').value = parseInt($('#kStock').value) || 10;
 
 	delete state.kusumbaOverrides[pid];
@@ -729,7 +737,8 @@ function recalculateAll() {
 	const stock = parseInt($('#kStock').value) || 10;
 	const storeId = $('#kStoreId').value.trim();
 
-	$('#kusumbaSubtitle').textContent = `Taxa: 1 USD = ${rate} AOA | Margem: ${margin}% | Stock: ${stock}`;
+	$('#kusumbaSubtitle').textContent =
+		`Taxa: 1 USD = ${rate} AOA | Margem: ${margin}% | Stock: ${stock}`;
 
 	const body = $('#kusumbaBody');
 	const rows = body.querySelectorAll('.kusumba-row');
@@ -753,7 +762,10 @@ function recalculateAll() {
 		if (!state.kusumbaOverrides[pid] || state.kusumbaOverrides[pid].price === undefined) {
 			row.querySelector('.kinput-price').value = newCalc;
 		}
-		if (!state.kusumbaOverrides[pid] || state.kusumbaOverrides[pid].promotionalPrice === undefined) {
+		if (
+			!state.kusumbaOverrides[pid] ||
+			state.kusumbaOverrides[pid].promotionalPrice === undefined
+		) {
 			row.querySelector('.kinput-promo').value = newPromo !== null ? newPromo : '';
 		}
 	}
@@ -764,7 +776,9 @@ function recalculateAll() {
 		if (pid && state.kusumbaOverrides[pid]) {
 			const o = state.kusumbaOverrides[pid];
 			if (o.price !== undefined) row.querySelector('.kinput-price').value = o.price;
-			if (o.promotionalPrice !== undefined) row.querySelector('.kinput-promo').value = o.promotionalPrice !== null ? o.promotionalPrice : '';
+			if (o.promotionalPrice !== undefined)
+				row.querySelector('.kinput-promo').value =
+					o.promotionalPrice !== null ? o.promotionalPrice : '';
 		}
 	}
 }
